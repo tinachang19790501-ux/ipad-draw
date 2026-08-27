@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>iPad 全螢幕畫記瀏覽器</title>
+    <!-- 關鍵：讓 iPad 支援全螢幕 PWA 模式 -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; font-family: sans-serif; background: #f0f0f0;
+        }
+        /* 控制工具列 */
+        #toolbar {
+            position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+            background: rgba(255,255,255,0.9); padding: 8px 15px;
+            border-radius: 20px; display: flex; gap: 10px; align-items: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2); z-index: 999;
+        }
+        /* 底層：內容載入區（可載入網頁或圖片） */
+        #content-frame {
+            width: 100%; height: 100%; border: none; background: white;
+        }
+        /* 最上層：完全透明的畫布 */
+        #draw-canvas {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 900; pointer-events: none; /* 預設不擋住底層操作 */
+        }
+        .active-draw { pointer-events: auto !important; } /* 畫記模式時開啟觸控 */
+        button, input { padding: 5px 10px; border-radius: 5px; border: 1px solid #ccc; cursor: pointer; }
+        .btn-active { background: #007aff; color: white; border-color: #007aff; }
+    </style>
+</head>
+<body>
+
+    <div id="toolbar">
+        <input type="text" id="url-input" placeholder="輸入網址或貼上圖片連結" style="width: 200px;">
+        <button onclick="loadContent()">前往</button>
+        <hr style="height:20px; border:none; border-left:1px solid #ccc;">
+        <button id="draw-btn" onclick="toggleDrawMode()">🖌️ 開始畫記</button>
+        <input type="color" id="color-picker" value="#ff3b30">
+        <button onclick="clearCanvas()">🗑️ 清除</button>
+    </div>
+
+    <!-- 底層瀏覽網頁 -->
+    <iframe id="content-frame" src="https://bing.com"></iframe>
+    
+    <!-- 上層畫布 -->
+    <canvas id="draw-canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('draw-canvas');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+        let drawMode = false;
+
+        // 初始化畫布大小
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // 切換「瀏覽模式」或「畫記模式」
+        function toggleDrawMode() {
+            drawMode = !drawMode;
+            const btn = document.getElementById('draw-btn');
+            if (drawMode) {
+                canvas.classList.add('active-draw');
+                btn.classList.add('btn-active');
+                btn.innerText = "🛑 停止畫記";
+            } else {
+                canvas.classList.remove('active-draw');
+                btn.classList.remove('btn-active');
+                btn.innerText = "🖌️ 開始畫記";
+            }
+        }
+
+        // 載入網頁或圖片
+        function loadContent() {
+            let url = document.getElementById('url-input').value;
+            if (!url.startsWith('http')) url = 'https://' + url;
+            document.getElementById('content-frame').src = url;
+            clearCanvas();
+        }
+
+        // iPad 觸控繪圖邏輯 (Touch Events)
+        canvas.addEventListener('touchstart', (e) => {
+            if (!drawMode) return;
+            isDrawing = true;
+            const touch = e.touches[0];
+            ctx.beginPath();
+            ctx.moveTo(touch.clientX, touch.clientY);
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (!isDrawing || !drawMode) return;
+            const touch = e.touches[0];
+            ctx.lineTo(touch.clientX, touch.clientY);
+            ctx.strokeStyle = document.getElementById('color-picker').value;
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+            e.preventDefault(); // 防止 iPad 畫面滾動
+        });
+
+        canvas.addEventListener('touchend', () => isDrawing = false);
+
+        function clearCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+    </script>
+</body>
+</html>
